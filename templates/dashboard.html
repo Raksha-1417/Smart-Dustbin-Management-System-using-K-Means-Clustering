@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Dustbin Analytics Dashboard</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; background: #f5f5f5; }
+        .container { max-width: 1200px; margin: 0 auto; }
+        .header { background: #2c3e50; color: white; padding: 20px; border-radius: 8px; margin-bottom: 20px; }
+        .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin-bottom: 20px; }
+        .stat-card { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        .stat-number { font-size: 2em; font-weight: bold; color: #3498db; }
+        .bins-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 15px; }
+        .bin-card { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        .status-ok { border-left: 5px solid #27ae60; }
+        .status-warning { border-left: 5px solid #f39c12; }
+        .status-critical { border-left: 5px solid #e74c3c; }
+        .fill-bar { width: 100%; height: 20px; background: #ecf0f1; border-radius: 10px; overflow: hidden; margin: 10px 0; }
+        .fill-level { height: 100%; background: linear-gradient(90deg, #27ae60, #f39c12, #e74c3c); transition: width 0.3s; }
+        .loading { text-align: center; padding: 50px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🗑️ Smart Dustbin Management System </h1>
+            <p>Predictive waste management dashboard</p>
+        </div>
+        
+        <div class="stats" id="stats">
+            <div class="stat-card">
+                <div class="stat-number" id="total-bins">-</div>
+                <div>Total Bins</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-number" id="critical-bins">-</div>
+                <div>Critical</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-number" id="warning-bins">-</div>
+                <div>Warning</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-number" id="avg-fill">-</div>
+                <div>Avg Fill %</div>
+            </div>
+        </div>
+        
+        <div class="bins-grid" id="bins-container">
+            <div class="loading">Loading predictions...</div>
+        </div>
+    </div>
+
+    <script>
+        async function loadDashboard() {
+            try {
+                const response = await fetch('/api/analytics');
+                const data = await response.json();
+                
+                // Update stats
+                document.getElementById('total-bins').textContent = data.total_bins;
+                document.getElementById('critical-bins').textContent = data.critical_bins;
+                document.getElementById('warning-bins').textContent = data.warning_bins;
+                document.getElementById('avg-fill').textContent = Math.round(data.avg_fill_level) + '%';
+                
+                // Update bins
+                const container = document.getElementById('bins-container');
+                container.innerHTML = '';
+                
+                data.predictions.forEach(bin => {
+                    const binCard = document.createElement('div');
+                    binCard.className = `bin-card status-${bin.status.toLowerCase()}`;
+                    
+                    const daysText = bin.days_until_full !== null ? 
+                        `${Math.round(bin.days_until_full * 10) / 10} days` : 'Unknown';
+                    
+                    binCard.innerHTML = `
+                        <h3>${bin.bin_id}</h3>
+                        <div class="fill-bar">
+                            <div class="fill-level" style="width: ${bin.current_fill}%"></div>
+                        </div>
+                        <p><strong>Fill Level:</strong> ${Math.round(bin.current_fill)}%</p>
+                        <p><strong>Status:</strong> ${bin.status}</p>
+                        <p><strong>Predicted Full:</strong> ${daysText}</p>
+                        <p><strong>Cluster:</strong> ${bin.cluster}</p>
+                    `;
+                    
+                    container.appendChild(binCard);
+                });
+                
+            } catch (error) {
+                document.getElementById('bins-container').innerHTML = 
+                    '<div class="loading">Error loading data. Please ensure models are trained.</div>';
+            }
+        }
+        
+        // Load dashboard on page load
+        loadDashboard();
+        
+        // Refresh every 30 seconds
+        setInterval(loadDashboard, 30000);
+    </script>
+</body>
+</html>
